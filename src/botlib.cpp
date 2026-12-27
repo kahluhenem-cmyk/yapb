@@ -13,6 +13,8 @@ ConVar cv_user_follow_percent ("user_follow_percent", "20", "Specifies the perce
 ConVar cv_user_max_followers ("user_max_followers", "1", "Specifies how many bots can follow a single user.", true, 0.0f, static_cast <float> (kGameMaxPlayers / 4));
 
 ConVar cv_jasonmode ("jasonmode", "0", "If enabled, all bots will be forced only the knife, skipping weapon buying routines.");
+ConVar cv_jason_proximity ("jason_proximity", "250.0", "Distance in units to alive enemy to automatically enable individual jason mode for the bot (0 disables).", true, 0.0f, 4096.0f);
+ConVar cv_jason_proximity_los ("jason_proximity_los", "1", "Require line of sight before enabling proximity-based individual jason mode.");
 ConVar cv_radio_mode ("radio_mode", "2", "Allows bots to use radio or chatter.\nAllowed values: '0', '1', '2'.\nIf '0', radio and chatter is disabled.\nIf '1', only radio allowed.\nIf '2' chatter and radio allowed.", true, 0.0f, 2.0f);
 
 ConVar cv_economics_rounds ("economics_rounds", "1", "Specifies whether bots able to use team economics, like do not buy any weapons for whole team to keep money for better guns.");
@@ -306,7 +308,7 @@ void Bot::updatePickups () {
       }
 
       // knife mode is in progress ?
-      else if (cv_jasonmode.bool_ ()) {
+      else if (isJasonMode ()) {
          return true;
       }
 
@@ -953,7 +955,7 @@ void Bot::checkMsgQueue () {
       }
 
       // if fun-mode no need to buy
-      if (cv_jasonmode.bool_ ()) {
+      if (cv_jasonmode.bool_ () || m_personalJasonMode) {
          m_buyState = BuyState::Done;
          selectWeaponById (Weapon::Knife);
       }
@@ -2775,7 +2777,7 @@ void Bot::update () {
    if (m_team == Team::Terrorist && game.mapIs (MapFlags::Demolition)) {
       m_hasC4 = !!(pev->weapons & cr::bit (Weapon::C4));
 
-      if (m_hasC4 && (cv_ignore_objectives.bool_ () || cv_jasonmode.bool_ ())) {
+      if (m_hasC4 && (cv_ignore_objectives.bool_ () || cv_jasonmode.bool_ () || m_personalJasonMode)) {
          m_hasC4 = false;
       }
    }
@@ -2893,7 +2895,7 @@ void Bot::checkSpawnConditions () {
       }
 
       if (m_difficulty >= Difficulty::Normal && rg.chance (m_personality == Personality::Rusher ? 99 : 50) && !m_isReloading && game.mapIs (MapFlags::HostageRescue | MapFlags::Demolition | MapFlags::Escape | MapFlags::Assassination)) {
-         if (isKnifeMode ()) {
+         if (cv_jasonmode.bool_ () || m_personalJasonMode) {
             dropCurrentWeapon ();
          }
          else {
@@ -2978,6 +2980,9 @@ void Bot::logic () {
    if (m_radioOrder != 0) {
       checkRadioQueue ();
    }
+
+   // update proximity-based individual jason mode
+   updateProximityJasonMode ();
 
    // do all sensing, calculate/filter all actions here
    if (canRunHeavyWeight ()) {

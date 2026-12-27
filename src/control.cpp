@@ -149,6 +149,66 @@ int BotControl::cmdWeaponMode () {
    return BotCommandResult::Handled;
 }
 
+int BotControl::cmdJasonMode () {
+   enum args { alias = 1, target, state };
+
+   if (!hasArg (target)) {
+      return BotCommandResult::BadFormat;
+   }
+   const auto targetArg = strValue (target);
+
+   if (targetArg == "reset" || targetArg == "off") {
+      for (const auto &bot : bots) {
+         bot->setPersonalJasonMode (false);
+      }
+      msg ("Individual jason mode disabled for all bots.");
+      return BotCommandResult::Handled;
+   }
+
+   if (targetArg == "list") {
+      int activeCount = 0;
+
+      for (const auto &bot : bots) {
+         if (bot->isPersonalJasonMode () || bot->isProximityJasonMode ()) {
+            msg ("[%d] %s - personal: %s, proximity: %s", bot->index (), bot->pev->netname.chars (),
+               bot->isPersonalJasonMode () ? "on" : "off", bot->isProximityJasonMode () ? "on" : "off");
+            ++activeCount;
+         }
+      }
+
+      if (activeCount == 0) {
+         msg ("No bots currently have individual jason mode active.");
+      }
+      return BotCommandResult::Handled;
+   }
+
+   auto bot = bots.findBotByNameOrIndex (targetArg);
+
+   if (bot == nullptr) {
+      msg ("Bot '%s' not found.", targetArg.chars ());
+      return BotCommandResult::Handled;
+   }
+   bool enable = !bot->isPersonalJasonMode ();
+
+   if (hasArg (state)) {
+      const auto stateArg = strValue (state);
+
+      if (stateArg == "1" || stateArg == "on" || stateArg == "true") {
+         enable = true;
+      }
+      else if (stateArg == "0" || stateArg == "off" || stateArg == "false") {
+         enable = false;
+      }
+      else {
+         return BotCommandResult::BadFormat;
+      }
+   }
+   bot->setPersonalJasonMode (enable);
+   msg ("Individual jason mode %s for bot '%s' [%d].", enable ? "enabled" : "disabled", bot->pev->netname.chars (), bot->index ());
+
+   return BotCommandResult::Handled;
+}
+
 int BotControl::cmdVersion () {
    const auto &build = product.build;
 
@@ -2145,6 +2205,7 @@ BotControl::BotControl () {
    m_cmds.emplace ("fill/fillserver", "fill [team] [count] [difficulty] [personality]", "Fill the server (add bots) with specified parameters.", &BotControl::cmdFill);
    m_cmds.emplace ("vote/votemap", "vote [map_id]", "Forces all the bot to vote to specified map.", &BotControl::cmdVote);
    m_cmds.emplace ("weapons/weaponmode", "weapons [knife|pistol|shotgun|smg|rifle|sniper|standard]", "Sets the bots weapon mode to use", &BotControl::cmdWeaponMode);
+   m_cmds.emplace ("jason/jasonmode", "jason [bot_name|index|#entindex|reset|list] [1|0]", "Enables or disables individual jason mode (knife only) for a specific bot.", &BotControl::cmdJasonMode);
    m_cmds.emplace ("menu/botmenu", "menu [cmd]", "Opens the main bot menu, or command menu if specified.", &BotControl::cmdMenu);
    m_cmds.emplace ("version/ver/about", "version [no arguments]", "Displays version information about bot build.", &BotControl::cmdVersion);
    m_cmds.emplace ("graphmenu/wpmenu/wptmenu", "graphmenu [noarguments]", "Opens and displays bots graph editor.", &BotControl::cmdNodeMenu);

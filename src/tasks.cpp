@@ -543,7 +543,7 @@ void Bot::blind_ () {
 }
 
 void Bot::camp_ () {
-   if (!cv_camping_allowed.bool_ () || m_isCreature) {
+   if (!cv_camping_allowed.bool_ () || m_isCreature || isJasonMode ()) {
       completeTask ();
       return;
    }

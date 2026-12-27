@@ -304,6 +304,70 @@ Bot *BotManager::findBotByEntity (edict_t *ent) {
    return findBotByIndex (game.indexOfPlayer (ent));
 }
 
+Bot *BotManager::findBotByNameOrIndex (StringRef target) {
+   if (target.empty ()) {
+      return nullptr;
+   }
+
+   // #entindex (1-based player index, e.g. #1..#32)
+   if (target[0] == '#' && target.length () > 1) {
+      bool isNum = true;
+
+      for (size_t i = 1; i < target.length (); ++i) {
+         if (target[i] < '0' || target[i] > '9') {
+            isNum = false;
+            break;
+         }
+      }
+
+      if (isNum) {
+         const int entIdx = target.substr (1).int_ ();
+
+         for (const auto &bot : m_bots) {
+            if (bot->entindex () == entIdx) {
+               return bot.get ();
+            }
+         }
+         return nullptr;
+      }
+   }
+
+   // 0-based bot index (same as shown in "yb list")
+   bool isAllDigits = true;
+
+   for (size_t i = 0; i < target.length (); ++i) {
+      if (target[i] < '0' || target[i] > '9') {
+         isAllDigits = false;
+         break;
+      }
+   }
+
+   if (isAllDigits) {
+      return findBotByIndex (target.int_ ());
+   }
+
+   // exact case-insensitive name match first
+   String needle = String (target).lowercase ();
+
+   for (const auto &bot : m_bots) {
+      String botName = String (bot->pev->netname.chars ()).lowercase ();
+
+      if (botName == needle) {
+         return bot.get ();
+      }
+   }
+
+   // partial case-insensitive name match
+   for (const auto &bot : m_bots) {
+      String botName = String (bot->pev->netname.chars ()).lowercase ();
+
+      if (strstr (botName.chars (), needle.chars ()) != nullptr) {
+         return bot.get ();
+      }
+   }
+   return nullptr;
+}
+
 Bot *BotManager::findAliveBot () {
    // this function finds one bot, alive bot :)
 
@@ -1193,6 +1257,9 @@ Bot::Bot (edict_t *bot, int difficulty, int personality, int team, int skin) {
 
    // bot is not kicked by rotation
    m_kickedByRotation = false;
+   m_personalJasonMode = false;
+   m_proximityJasonMode = false;
+   m_proximityJasonTime = 0.0f;
 
    // assign team and class
    m_wantedTeam = team;
@@ -1403,6 +1470,8 @@ void Bot::newRound () {
    m_duckDefuse = false;
    m_duckDefuseCheckTime = 0.0f;
    m_timeDebugUpdateTime = 0.0f;
+   m_proximityJasonMode = false;
+   m_proximityJasonTime = 0.0f;
 
    m_numFriendsLeft = 0;
    m_numEnemiesLeft = 0;

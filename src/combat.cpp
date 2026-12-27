@@ -1524,8 +1524,106 @@ bool Bot::hasAnyWeapons () {
    return !!(pev->weapons & (kPrimaryWeaponMask | kSecondaryWeaponMask));
 }
 
+bool Bot::isJasonMode () const {
+   return cv_jasonmode.bool_ () || m_personalJasonMode || m_proximityJasonMode;
+}
+
+void Bot::setPersonalJasonMode (bool enable) {
+   m_personalJasonMode = enable;
+
+   if (!m_isAlive) {
+      return;
+   }
+
+   if (enable) {
+      m_isReloading = false;
+      m_reloadState = Reload::None;
+
+      if (!usesKnife ()) {
+         selectWeaponById (Weapon::Knife);
+      }
+   }
+   else if (!isJasonMode () && usesKnife () && hasAnyWeapons ()) {
+      selectBestWeapon ();
+   }
+}
+
+void Bot::updateProximityJasonMode () {
+   const float radius = cv_jason_proximity.float_ ();
+
+   if (radius <= 0.0f || !m_isAlive || m_isCreature || cv_ignore_enemies.bool_ ()) {
+      if (m_proximityJasonMode) {
+         m_proximityJasonMode = false;
+
+         if (m_isAlive && !isJasonMode () && usesKnife () && hasAnyWeapons ()) {
+            selectBestWeapon ();
+         }
+      }
+      return;
+   }
+
+   const bool wasProximity = m_proximityJasonMode;
+   const float radiusSq = cr::sqrf (radius);
+   const bool requireLos = cv_jason_proximity_los.bool_ ();
+   const bool isFfa = game.is (GameFlags::FreeForAll);
+
+   bool enemyClose = false;
+
+   for (const auto &client : util.getClients ()) {
+      if (!(client.flags & ClientFlags::Used) || !(client.flags & ClientFlags::Alive) || !client.ent || client.ent == ent ()) {
+         continue;
+      }
+
+      if (!isFfa && client.team == m_team) {
+         continue;
+      }
+
+      if (!util.isAlive (client.ent) || isEnemyHidden (client.ent) || isEnemyInvincible (client.ent) || isEnemyNoTarget (client.ent)) {
+         continue;
+      }
+
+      if (client.ent->v.origin.distanceSq (pev->origin) > radiusSq) {
+         continue;
+      }
+
+      if (requireLos && !seesEntity (client.ent->v.origin) && !seesEntity (client.ent->v.origin + client.ent->v.view_ofs)) {
+         continue;
+      }
+
+      enemyClose = true;
+      break;
+   }
+
+   if (enemyClose) {
+      m_proximityJasonMode = true;
+      m_proximityJasonTime = game.time () + 0.5f;
+
+      if (!usesKnife () && !m_isUsingGrenade) {
+         const auto tid = getCurrentTaskId ();
+
+         if (tid != Task::PlantBomb && tid != Task::DefuseBomb) {
+            m_isReloading = false;
+            m_reloadState = Reload::None;
+
+            selectWeaponById (Weapon::Knife);
+         }
+      }
+   }
+   else if (wasProximity && m_proximityJasonTime < game.time ()) {
+      m_proximityJasonMode = false;
+
+      if (!isJasonMode () && usesKnife () && hasAnyWeapons () && !m_isUsingGrenade) {
+         const auto tid = getCurrentTaskId ();
+
+         if (tid != Task::EscapeFromBomb && tid != Task::PlantBomb && tid != Task::DefuseBomb) {
+            selectBestWeapon ();
+         }
+      }
+   }
+}
+
 bool Bot::isKnifeMode () {
-   return cv_jasonmode.bool_ () || (usesKnife () && !hasAnyWeapons ()) || m_isCreature;
+   return isJasonMode () || (usesKnife () && !hasAnyWeapons ()) || m_isCreature;
 }
 
 bool Bot::isGrenadeWar () {

@@ -927,7 +927,7 @@ bool Bot::updateNavigation () {
             }
          }
       }
-      else if (!cv_jasonmode.bool_ () && usesKnife () && isOnFloor () && getCurrentTaskId () != Task::EscapeFromBomb) {
+      else if (!isJasonMode () && usesKnife () && isOnFloor () && getCurrentTaskId () != Task::EscapeFromBomb) {
          selectBestWeapon ();
       }
    }
