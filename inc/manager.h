@@ -72,6 +72,7 @@ public:
 
    Bot *findBotByIndex (int index);
    Bot *findBotByEntity (edict_t *ent);
+   Bot *findBotByNameOrIndex (StringRef target);
 
    Bot *findAliveBot ();
    Bot *findHighestFragBot (int team);

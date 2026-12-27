@@ -94,6 +94,7 @@ private:
    int cmdFill ();
    int cmdVote ();
    int cmdWeaponMode ();
+   int cmdJasonMode ();
    int cmdVersion ();
    int cmdNodeMenu ();
    int cmdMenu ();

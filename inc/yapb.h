@@ -279,6 +279,7 @@ private:
    float m_breakableTime {}; // breakable acquired time
    float m_stuckTimestamp {}; // last time was stuck
    float m_timeDebugUpdateTime {}; // time to update last debug timestamp
+   float m_proximityJasonTime {}; // cooldown timestamp before exiting proximity jason mode
 
    bool m_moveToGoal {}; // bot currently moving to goal??
    bool m_isStuck {}; // bot is stuck
@@ -302,6 +303,8 @@ private:
    bool m_isCreature {}; // bot is not a player, but something else ? zombie ?
    bool m_defuseNotified {}; // bot is notified about bomb defusion
    bool m_jumpSequence {}; // next path link will be jump link
+   bool m_personalJasonMode {}; // individual jason mode forced by command
+   bool m_proximityJasonMode {}; // automatic individual jason mode when alive enemy is nearby
 
    PathWalk m_pathWalk {}; // pointer to current node from path
    Dodge m_combatStrafeDir {}; // direction to strafe
@@ -485,6 +488,7 @@ private:
    void updatePredictedIndex ();
    void refreshModelName (char *infobuffer);
    void updateRightRef ();
+   void updateProximityJasonMode ();
 
    void completeTask ();
    void executeTasks ();
@@ -770,6 +774,18 @@ public:
    // is low on ammo on index?
    bool isLowOnAmmo (const int index, const float factor) const;
 
+   // individual jason mode helpers
+   bool isJasonMode () const;
+   void setPersonalJasonMode (bool enable);
+
+   bool isPersonalJasonMode () const {
+      return m_personalJasonMode;
+   }
+
+   bool isProximityJasonMode () const {
+      return m_proximityJasonMode;
+   }
+
    // prints debug message
    template <typename ...Args> void debugMsg (const char *fmt, Args &&...args) {
       debugMsgInternal (strings.format (fmt, cr::forward <Args> (args)...));
@@ -844,6 +860,8 @@ private:
 
 // very global convars
 extern ConVar cv_jasonmode;
+extern ConVar cv_jason_proximity;
+extern ConVar cv_jason_proximity_los;
 extern ConVar cv_radio_mode;
 extern ConVar cv_ignore_enemies;
 extern ConVar cv_ignore_objectives;
